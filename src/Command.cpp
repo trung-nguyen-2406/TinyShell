@@ -1,0 +1,220 @@
+#include <windows.h>
+#include "Command.h"
+#include <cstring>
+#include <cstdlib>
+#include <iomanip>
+#include <iostream>
+#include <sstream>
+
+using namespace std;
+
+Command::Command() {
+	initializeMaps();
+}
+
+void Command::initializeMaps() {
+	commands["cpu"] = [this](vector<string>) { showCPUInfo(); };
+	commands["mem"] = [this](vector<string>) { showMemInfo(); };
+	commands["uptime"] = [this](vector<string>) { showUptime(); };
+	commands["date"] = [this](vector<string>) { showDate(); };
+	commands["time"] = [this](vector<string>) { showTime(); };
+
+	commands["cls"] = [this](vector<string>) { clearScreen(); };
+	commands["echo"] = [this](vector<string> args) { print(args); };
+	
+	commands["mkdir"] = [this](vector<string> args) {
+		if (args.empty()) {
+			cout << "Usage: mkdir <path>\n";
+			return;
+		}
+		createDirectory(args[0]);
+	};
+	commands["rmdir"] = [this](vector<string> args) {
+		if (args.empty()) {
+			cout << "Usage: rmdir <path>\n";
+			return;
+		}
+		removeDirectory(args[0]);
+	};
+	commands["cd"] = [this](vector<string> args) {
+		if (args.empty()) {
+			cout << "Usage: cd <path>\n";
+			return;
+		}
+		changeDirectory(args[0]);
+	};
+
+	commands["pwd"] = [this](vector<string>) { printWorkingDirectory(); };
+	commands["dir"] = [this](vector<string>) { listDir(); };
+	commands["tree"] = [this](vector<string> args) {
+		string path = args.empty() ? "." : args[0];
+		listTree(path, 0);
+	};
+
+	commands["cp"] = [this](vector<string> args) { fileOps("copy", args); };
+	commands["mv"] = [this](vector<string> args) { fileOps("move", args); };
+	commands["rm"] = [this](vector<string> args) { fileOps("delete", args); };
+	commands["filesize"] = [this](vector<string> args) {
+		if (args.empty()) {
+			cout << "Usage: filesize <path>\n";
+			return;
+		}
+		showFileSize(args[0]);
+	};
+
+	commands["setEnv"] = [this](vector<string> args) { setEnv(args); };
+	commands["printEnv"] = [this](vector<string> args) { printEnv(args); };
+	commands["listEnv"] = [this](vector<string>) { listEnv(); };
+	commands["addToPath"] = [this](vector<string> args) {
+		if (args.empty()) {
+			cout << "Usage: addToPath <path>\n";
+			return;
+		}
+		addToPath(args[0]);
+	};
+}
+
+void Command::showCPUInfo() {}
+
+void Command::showMemInfo() {}
+
+void Command::showUptime() {}
+
+void Command::showDate() {}
+
+void Command::showTime() {}
+
+void Command::clearScreen() {}
+
+void Command::print(vector<string> args) {}
+
+void Command::createDirectory(string path) {}
+
+void Command::removeDirectory(string path) {}
+
+void Command::changeDirectory(string path) {
+	if (!SetCurrentDirectoryA(path.c_str())) {
+		cout << "Failed to change dir" << path << "\n";
+	}
+}
+
+void Command::printWorkingDirectory() {
+	char buffer[MAX_PATH];
+	DWORD result = GetCurrentDirectoryA(MAX_PATH, buffer);
+	if (result == 0 || result > MAX_PATH) {
+		cout << "Failed to read dir\n";
+		return;
+	}
+	cout << buffer << "\n";
+}
+
+void Command::listDir() {
+	WIN32_FIND_DATAA fileData;
+	HANDLE hFind = FindFirstFileA("*", &fileData);
+	if (hFind == INVALID_HANDLE_VALUE) {
+		cout << "Failed to list directory\n";
+		return;
+	}
+
+	do {
+		cout << fileData.cFileName;
+		if (fileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+			cout << " <dir>";
+		}
+		cout << "\n";
+	} while (FindNextFileA(hFind, &fileData));
+
+	FindClose(hFind);
+}
+
+void Command::listTree(string path, int level) {
+	string mask = path + "\\*";
+
+	WIN32_FIND_DATAA fileData;
+	HANDLE hFind = FindFirstFileA(mask.c_str(), &fileData);
+	if (hFind == INVALID_HANDLE_VALUE) {
+		if (level == 0) {
+			cout << "Failed to read tree for " << path << "\n";
+		}
+		return;
+	}
+
+	do {
+		string name = fileData.cFileName;
+		if (name == "." || name == "..") {
+			continue;
+		}
+
+		for (int i = 0; i < level; ++i) {
+			cout << "  ";
+		}
+
+		cout << "|- " << name << "\n";
+
+		if (fileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+			listTree(path + "\\" + name, level + 1);
+		}
+	} while (FindNextFileA(hFind, &fileData));
+
+	FindClose(hFind);
+}
+
+void Command::fileOps(string cmd, vector<string> args) {
+	if (cmd == "copy") {
+		if (args.size() < 2) {
+			cout << "Usage: cp <source> <dest>\n";
+			return;
+		}
+		if (!CopyFileA(args[0].c_str(), args[1].c_str(), FALSE)) {
+			cout << "Copy failed\n";
+		}
+		return;
+	}
+
+	if (cmd == "move") {
+		if (args.size() < 2) {
+			cout << "Usage: mv <source> <dest>\n";
+			return;
+		}
+		if (!MoveFileA(args[0].c_str(), args[1].c_str())) {
+			cout << "Move failed\n";
+		}
+		return;
+	}
+
+	if (cmd == "delete") {
+		if (args.empty()) {
+			cout << "Usage: rm <path>\n";
+			return;
+		}
+		if (!DeleteFileA(args[0].c_str())) {
+			cout << "Delete failed\n";
+		}
+	}
+}
+
+void Command::showFileSize(string path) {
+	HANDLE hFile = CreateFileA(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (hFile == INVALID_HANDLE_VALUE) {
+		cout << "Could not open " << path << "\n";
+		return;
+	}
+
+	LARGE_INTEGER size;
+	if (!GetFileSizeEx(hFile, &size)) {
+		cout << "Failed to read file size\n";
+		CloseHandle(hFile);
+		return;
+	}
+
+	cout << path << ": " << size.QuadPart << " bytes\n";
+	CloseHandle(hFile);
+}
+
+void Command::setEnv(vector<string> args) {}
+
+void Command::printEnv(vector<string> args) {}
+
+void Command::listEnv() {}
+
+void Command::addToPath(string newPath) {}
