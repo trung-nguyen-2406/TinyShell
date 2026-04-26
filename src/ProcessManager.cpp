@@ -50,10 +50,7 @@ namespace {
 
 
 void ProcessManager::startForeground(vector<string> args) {
-    if (args.empty()) {
-        cout << "Usage: start_foreground <program> [args...]" << endl;
-        return;
-    }
+    
 
     string cmdLine = buildCommandLine(args);
 
@@ -85,17 +82,12 @@ void ProcessManager::startForeground(vector<string> args) {
     GetExitCodeProcess(pi.hProcess, &exitCode);
     cout << "Process exited with code: " << exitCode << endl;
 
-    // Đóng cả 2 handle
     CloseHandle(pi.hProcess);
     CloseHandle(pi.hThread);
 }
 
 
 void ProcessManager::startBackground(vector<string> args) {
-    if (args.empty()) {
-        cout << "Usage: start_background <program> [args...]" << endl;
-        return;
-    }
 
     string cmdLine = buildCommandLine(args);
     vector<char> buf(cmdLine.begin(), cmdLine.end());
