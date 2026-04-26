@@ -74,13 +74,46 @@ void Command::initializeMaps() {
 	};
 }
 
-void Command::showCPUInfo() {}
+void Command::showCPUInfo() {
+	SYSTEM_INFO si;
+    GetSystemInfo(&si);
 
-void Command::showMemInfo() {}
+    cout << "CPU Information:" << endl;
+    cout << "  Number of processors : " << si.dwNumberOfProcessors << endl;
+    cout << "  Processor type       : " << si.dwProcessorType      << endl;
+    cout << "  Processor level      : " << si.wProcessorLevel      << endl;
+    cout << "  Page size            : " << si.dwPageSize << " bytes" << endl;
+}
 
-void Command::showUptime() {}
+void Command::showMemInfo() {
+	MEMORYSTATUSEX mem;
+    mem.dwLength = sizeof(mem); // bắt buộc phải set trước khi gọi
+    GlobalMemoryStatusEx(&mem);
 
-void Command::showDate() {}
+    cout << "Memory Information:" << endl;
+    cout << "  Total physical : " << mem.ullTotalPhys    / (1024*1024) << " MB" << endl;
+    cout << "  Available      : " << mem.ullAvailPhys    / (1024*1024) << " MB" << endl;
+    cout << "  Total virtual  : " << mem.ullTotalVirtual / (1024*1024) << " MB" << endl;
+    cout << "  Avail virtual  : " << mem.ullAvailVirtual / (1024*1024) << " MB" << endl;
+    cout << "  Memory load    : " << mem.dwMemoryLoad    << "%" << endl;
+}
+
+void Command::showUptime() {
+	ULONGLONG ms      = GetTickCount64();
+    ULONGLONG seconds = ms      / 1000;
+    ULONGLONG minutes = seconds / 60;
+    ULONGLONG hours   = minutes / 60;
+    ULONGLONG days    = hours   / 24;
+
+    cout << "System uptime: "
+         << days         << " days, "
+         << hours   % 24 << " hours, "
+         << minutes % 60 << " minutes, "
+         << seconds % 60 << " seconds"  << endl;
+}
+
+void Command::showDate() {
+}
 
 void Command::showTime() {}
 
