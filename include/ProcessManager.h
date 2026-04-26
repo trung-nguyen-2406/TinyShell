@@ -24,9 +24,6 @@ public:
     static void suspendProc(DWORD pid);
     static void resumeProc(DWORD pid);
 
-    static void showCPUInfo();
-    static void showMemInfo();
-    static void showUptime();
 private: 
     static std::vector<ProcessInfo> backgroundList; 
     static std::mutex bgMutex;
