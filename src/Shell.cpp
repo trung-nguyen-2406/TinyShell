@@ -189,7 +189,30 @@ void Shell::handleIfElse(vector<string> args) {}
 
 void Shell::handleLoop(vector<string> args) {}
 
-void Shell::runScript(string path) {}
+void Shell::runScript(string path) {
+    ifstream scriptFile(path);
+    if (!scriptFile) {
+        cout << "Couldn't open script " << path << "\n";
+        return;
+    }
+
+    string line;
+    while (getline(scriptFile, line)) {
+        line = trim(line);
+        if (line.empty()) {
+            continue; 
+        }
+
+        vector<string> tokens = parseInput(line);
+        if (tokens.empty()) {
+            continue;
+        }
+
+        string cmd = tokens[0];
+        vector<string> args(tokens.begin() + 1, tokens.end());
+        execute(cmd, args);
+    }
+}
 
 void Shell::handleAlias(vector<string> args) {}
 
