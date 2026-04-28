@@ -158,13 +158,21 @@ void Command::print(vector<string> args) {
 	cout << "\n";
 }
 
-void Command::createDirectory(string path) {}
+void Command::createDirectory(string path) {
+	if (!CreateDirectoryA(path.c_str(), nullptr)) {
+		cout << "Failed to create directory: " << path << "\n";
+	}
+}
 
-void Command::removeDirectory(string path) {}
+void Command::removeDirectory(string path) {
+	if (!RemoveDirectoryA(path.c_str())) {
+		cout << "Failed to remove directory: " << path << "\n";
+	}
+}
 
 void Command::changeDirectory(string path) {
 	if (!SetCurrentDirectoryA(path.c_str())) {
-		cout << "Failed to change dir" << path << "\n";
+		cout << "Failed to change directory: " << path << "\n";
 	}
 }
 
@@ -172,7 +180,7 @@ void Command::printWorkingDirectory() {
 	char buffer[MAX_PATH];
 	DWORD result = GetCurrentDirectoryA(MAX_PATH, buffer);
 	if (result == 0 || result > MAX_PATH) {
-		cout << "Failed to read dir\n";
+		cout << "Failed to read current directory\n";
 		return;
 	}
 	cout << buffer << "\n";
