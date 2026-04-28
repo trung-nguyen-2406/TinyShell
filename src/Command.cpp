@@ -113,13 +113,36 @@ void Command::showUptime() {
 }
 
 void Command::showDate() {
+	SYSTEMTIME st;
+	GetLocalTime(&st);
+	cout << "Current date: "
+		 << setw(2) << setfill('0') << st.wDay   << "/"
+		 << setw(2) << setfill('0') << st.wMonth << "/"
+		 << st.wYear  << endl;
 }
 
-void Command::showTime() {}
+void Command::showTime() {
+	SYSTEMTIME st;
+	GetLocalTime(&st);
+	cout << "Current time: "
+		 << setw(2) << setfill('0') << st.wHour   << ":"
+		 << setw(2) << setfill('0') << st.wMinute << ":"
+		 << setw(2) << setfill('0') << st.wSecond << endl;
+}
 
-void Command::clearScreen() {}
+void Command::clearScreen() {
+	system("cls");
+}
 
-void Command::print(vector<string> args) {}
+void Command::print(vector<string> args) {
+	for (size_t i = 0; i < args.size(); ++i) {
+		cout << args[i];
+		if (i + 1 < args.size()) {
+			cout << " ";
+		}
+	}
+	cout << "\n";
+}
 
 void Command::createDirectory(string path) {}
 
