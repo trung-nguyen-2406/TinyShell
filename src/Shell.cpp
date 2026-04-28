@@ -100,6 +100,22 @@ void Shell::run() {
 
 void Shell::execute(string cmd, vector<string> args) {
 
+    // check alias trước
+    if (aliasMap.count(cmd) > 0) {
+        string aliasValue = aliasMap[cmd];
+        vector<string> aliasTokens = parseInput(aliasValue);
+        if (!aliasTokens.empty()) {
+            string newCmd = aliasTokens[0];
+            vector<string> newArgs;
+            if (aliasTokens.size() > 1) {
+                newArgs.insert(newArgs.end(), aliasTokens.begin() + 1, aliasTokens.end());
+            }
+            newArgs.insert(newArgs.end(), args.begin(), args.end());
+            cmd = newCmd;
+            args = std::move(newArgs);
+        }
+    }
+
     // Các lệnh shell cơ bản
 
     if (cmd == "exit") {
@@ -120,7 +136,7 @@ void Shell::execute(string cmd, vector<string> args) {
     }
 
     if (cmd == "calc") {
-        cout << calculate(args) << "\n";
+        calculate(args);
         return;
     }
 
@@ -205,11 +221,26 @@ void Shell::execute(string cmd, vector<string> args) {
     
 }
 
-void Shell::handleIfElse(vector<string> args) {}
+void Shell::handleIfElse(vector<string> args) {
+    cout << "Future works XD\n";
+}
 
-void Shell::handleLoop(vector<string> args) {}
+void Shell::handleLoop(vector<string> args) {
+    cout << "Future works XD\n";
+}
 
 void Shell::runScript(string path) {
+    string lower = path;
+    for (auto &c : lower) c = (char)tolower((unsigned char)c);
+    if (lower.size() >= 4) {
+        string ext = lower.substr(lower.size() - 4);
+        if (ext == ".bat" || ext == ".cmd") {
+            vector<string> cmdArgs = {"cmd", "/c", path};
+            ProcessManager::startForeground(cmdArgs);
+            return;
+        }
+    }
+
     ifstream scriptFile(path);
     if (!scriptFile) {
         cout << "Couldn't open script " << path << "\n";
@@ -234,6 +265,66 @@ void Shell::runScript(string path) {
     }
 }
 
-void Shell::handleAlias(vector<string> args) {}
+void Shell::handleAlias(vector<string> args) {
+    if (args.empty()) {
+        if (aliasMap.empty()) {
+            cout << "No aliases defined\n";
+            return;
+        }
+        for (const auto &p : aliasMap) {
+            cout << "alias " << p.first << " = " << p.second << "\n";
+        }
+        return;
+    }
 
-double Shell::calculate(vector<string> args) {return 0.0;}
+    //alias -d name để xóa
+    if (args.size() >= 2 && args[0] == "-d") {
+        string name = args[1];
+        auto it = aliasMap.find(name);
+        if (it != aliasMap.end()) {
+            aliasMap.erase(it);
+            cout << "alias " << name << " removed\n";
+        } else {
+            cout << "alias: " << name << " not found\n";
+        }
+        return;
+    }
+
+    // alias name xem 1 alias
+    if (args.size() == 1) {
+        string name = args[0];
+        auto it = aliasMap.find(name);
+        if (it != aliasMap.end()) {
+            cout << "alias " << name << " = " << it->second << "\n";
+        } else {
+            cout << "alias: " << name << " not found\n";
+        }
+        return;
+    }
+
+    // alias name value set 1 alias
+    string name = args[0];
+    string value;
+    for (size_t i = 1; i < args.size(); ++i) {
+        if (i > 1) value += ' ';
+        value += args[i];
+    }
+    aliasMap[name] = value;
+    cout << "alias " << name << " = " << value << " set\n";
+}
+
+void Shell::calculate(vector<string> args) {
+    if (args.empty()) {
+        cout << "Usage: calc <expression>\n";
+        return;
+    }
+
+    string expr;
+    for (size_t i = 0; i < args.size(); ++i) {
+        if (i > 0) expr += ' ';
+        expr += args[i];
+    }
+
+    string command = "powershell -NoProfile -Command \"Write-Output (" + expr + ")\"";
+    system(command.c_str());
+}
