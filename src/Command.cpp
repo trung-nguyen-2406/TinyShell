@@ -62,15 +62,29 @@ void Command::initializeMaps() {
 		showFileSize(args[0]);
 	};
 
-	commands["setEnv"] = [this](vector<string> args) { setEnv(args); };
-	commands["printEnv"] = [this](vector<string> args) { printEnv(args); };
-	commands["listEnv"] = [this](vector<string>) { listEnv(); };
-	commands["addToPath"] = [this](vector<string> args) {
-		if (args.empty()) {
-			cout << "Usage: addToPath <path>\n";
+	commands["setEnv"] = [this](vector<string> args) { 
+		if (args.size() < 2) {
+			cout << "Usage: setEnv <name> <value>\n";
 			return;
 		}
-		addToPath(args[0]);
+		setEnv(args); 
+	};
+	commands["unsetEnv"] = [this](vector<string> args) { 
+		if (args.empty()) {
+			cout << "Usage: unsetEnv <name>\n";
+			return;
+		}
+		unsetEnv(args); 
+	};
+	commands["printEnv"] = [this](vector<string> args) { 
+		if (args.empty()) {
+			cout << "Usage: printEnv <name>\n";
+			return;
+		}
+		printEnv(args); 
+	};
+	commands["listEnv"] = [this](vector<string>) { 
+		listEnv(); 
 	};
 }
 
@@ -113,21 +127,52 @@ void Command::showUptime() {
 }
 
 void Command::showDate() {
+	SYSTEMTIME st;
+	GetLocalTime(&st);
+	cout << "Current date: "
+		 << setw(2) << setfill('0') << st.wDay   << "/"
+		 << setw(2) << setfill('0') << st.wMonth << "/"
+		 << st.wYear  << endl;
 }
 
-void Command::showTime() {}
+void Command::showTime() {
+	SYSTEMTIME st;
+	GetLocalTime(&st);
+	cout << "Current time: "
+		 << setw(2) << setfill('0') << st.wHour   << ":"
+		 << setw(2) << setfill('0') << st.wMinute << ":"
+		 << setw(2) << setfill('0') << st.wSecond << endl;
+}
 
-void Command::clearScreen() {}
+void Command::clearScreen() {
+	system("cls");
+}
 
-void Command::print(vector<string> args) {}
+void Command::print(vector<string> args) {
+	for (size_t i = 0; i < args.size(); ++i) {
+		cout << args[i];
+		if (i + 1 < args.size()) {
+			cout << " ";
+		}
+	}
+	cout << "\n";
+}
 
-void Command::createDirectory(string path) {}
+void Command::createDirectory(string path) {
+	if (!CreateDirectoryA(path.c_str(), nullptr)) {
+		cout << "Failed to create directory: " << path << "\n";
+	}
+}
 
-void Command::removeDirectory(string path) {}
+void Command::removeDirectory(string path) {
+	if (!RemoveDirectoryA(path.c_str())) {
+		cout << "Failed to remove directory: " << path << "\n";
+	}
+}
 
 void Command::changeDirectory(string path) {
 	if (!SetCurrentDirectoryA(path.c_str())) {
-		cout << "Failed to change dir" << path << "\n";
+		cout << "Failed to change directory: " << path << "\n";
 	}
 }
 
@@ -135,7 +180,7 @@ void Command::printWorkingDirectory() {
 	char buffer[MAX_PATH];
 	DWORD result = GetCurrentDirectoryA(MAX_PATH, buffer);
 	if (result == 0 || result > MAX_PATH) {
-		cout << "Failed to read dir\n";
+		cout << "Failed to read current directory\n";
 		return;
 	}
 	cout << buffer << "\n";
@@ -244,10 +289,40 @@ void Command::showFileSize(string path) {
 	CloseHandle(hFile);
 }
 
-void Command::setEnv(vector<string> args) {}
+void Command::setEnv(vector<string> args) {
+	string name = args[0];
+	string value = args[1];
+	try {
+		_putenv_s(name.c_str(), value.c_str());
+	} catch (const exception& e) {
+		cout << "Failed to set environment variable: " << e.what() << "\n";
+	}
+}
 
-void Command::printEnv(vector<string> args) {}
+void Command::unsetEnv(vector<string> args) {
+	string name = args[0];
+	try {
+		_putenv_s(name.c_str(), "");
+	} catch (const exception& e) {
+		cout << "Failed to unset environment variable: " << e.what() << "\n";
+	}
+}
 
-void Command::listEnv() {}
+void Command::printEnv(vector<string> args) {
+	char* value = nullptr;
+	size_t len = 0;
+	if (_dupenv_s(&value, &len, args[0].c_str()) == 0 && value != nullptr) {
+		cout << args[0] << "=" << value << "\n";
+		free(value);
+	} else {
+		cout << "Environment variable not found" << "\n";
+	}
+}
 
-void Command::addToPath(string newPath) {}
+void Command::listEnv() {
+	char** envs = _environ;
+	while (*envs) {
+		cout << *envs << "\n";
+		envs++;
+	}
+}
