@@ -71,7 +71,10 @@ void Shell::printHelp() {
 void Shell::run() {
     string input;
     while (running) {
+        HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE); // đổi màu prompt
+        SetConsoleTextAttribute(hConsole, 14);
         cout << "TinyShell> ";
+        SetConsoleTextAttribute(hConsole, 7);
         getline(cin, input);
         if (!cin) {
             break;
