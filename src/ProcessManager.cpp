@@ -13,6 +13,21 @@ std::vector<ProcessInfo> ProcessManager::backgroundList;
 std::mutex ProcessManager::bgMutex;
 
 namespace {
+    volatile HANDLE gForegroundProcess = NULL;
+
+    BOOL WINAPI handleConsoleCtrl(DWORD ctrlType) {
+        if (ctrlType == CTRL_C_EVENT || ctrlType == CTRL_BREAK_EVENT) {
+            HANDLE process = gForegroundProcess;
+            if (process != NULL) {
+                TerminateProcess(process, 130);
+                gForegroundProcess = NULL;
+            }
+            return TRUE;
+        }
+
+        return FALSE;
+    }
+
 	std::string exeFileToString(const TCHAR* tstr) {
         if (!tstr) return "";
         #ifdef UNICODE
@@ -48,6 +63,10 @@ namespace {
 	}
 }
 
+void ProcessManager::enableCtrlCHandler() {
+    SetConsoleCtrlHandler(handleConsoleCtrl, TRUE);
+}
+
 
 void ProcessManager::startForeground(vector<string> args) {
     
@@ -72,11 +91,14 @@ void ProcessManager::startForeground(vector<string> args) {
         return;
     }
 
+    	gForegroundProcess = pi.hProcess;
+
     cout << "Foreground: " << cmdLine 
          << " (PID: " << pi.dwProcessId << ")" << endl;
 
     // Chờ đến khi process kết thúc mới trả về shell
     WaitForSingleObject(pi.hProcess, INFINITE);
+    	gForegroundProcess = NULL;
 
     DWORD exitCode;
     GetExitCodeProcess(pi.hProcess, &exitCode);

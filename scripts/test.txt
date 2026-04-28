@@ -1,4 +1,4 @@
 echo hello
 help
 pwd
-exit
+fg "notepad.exe"

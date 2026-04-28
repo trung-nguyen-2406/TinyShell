@@ -8,6 +8,7 @@
 using namespace std;
 
 Shell::Shell() : running(true) {
+    ProcessManager::enableCtrlCHandler();
     initializeShellCommands();
 }
 
@@ -65,7 +66,47 @@ void Shell::initializeShellCommands() {
 }
 
 void Shell::printHelp() {
-    cout << "not implemented yet\n";
+    cout << "TinyShell help!\n";
+    cout << "\n";
+    cout << "Core shell commands:\n";
+    cout << "  help                     Show this help\n";
+    cout << "  exit                     Exit TinyShell\n";
+    cout << "  history                  Show entered commands\n";
+    cout << "  calc <expr>              Evaluate an expression using PowerShell\n";
+    cout << "  script <path>            Run a TinyShell script (.txt) or .bat/.cmd via cmd.exe\n";
+    cout << "  alias [name value|-d name]  Create, list, view, or delete aliases\n";
+    cout << "\n";
+    cout << "Process commands:\n";
+    cout << "  fg <program> [args...]   Run a program in the foreground\n";
+    cout << "  bg <program> [args...]   Run a program in the background\n";
+    cout << "  ps                       List running processes\n";
+    cout << "  kill <pid>               Terminate a process\n";
+    cout << "  suspend <pid>            Suspend a process\n";
+    cout << "  resume <pid>             Resume a suspended process\n";
+    cout << "  find <name>              Search processes by name\n";
+    cout << "\n";
+    cout << "Built-in command set:\n";
+    cout << "  cpu                      Show CPU information\n";
+    cout << "  mem                      Show memory information\n";
+    cout << "  uptime                   Show system uptime\n";
+    cout << "  date                     Show current date\n";
+    cout << "  time                     Show current time\n";
+    cout << "  cls                      Clear the screen\n";
+    cout << "  echo <text...>           Print text\n";
+    cout << "  mkdir <path>             Create a directory\n";
+    cout << "  rmdir <path>             Remove a directory\n";
+    cout << "  cd <path>                Change current directory\n";
+    cout << "  pwd                      Print current directory\n";
+    cout << "  dir                      List files in current directory\n";
+    cout << "  tree [path]              Show directory tree\n";
+    cout << "  cp <src> <dst>           Copy a file\n";
+    cout << "  mv <src> <dst>           Move a file\n";
+    cout << "  rm <path>                Delete a file\n";
+    cout << "  filesize <path>          Show file size\n";
+    cout << "  setEnv <name> <value>    Set an environment variable\n";
+    cout << "  unsetEnv <name>          Remove an environment variable\n";
+    cout << "  printEnv <name>          Print one environment variable\n";
+    cout << "  listEnv                  List all environment variables\n";
 }
 
 void Shell::run() {

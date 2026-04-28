@@ -13,6 +13,7 @@ struct ProcessInfo {
 };
 class ProcessManager {
 public:
+    static void enableCtrlCHandler();
     static void startForeground(std::vector<std::string> args); 
     static void startBackground(std::vector<std::string> args); // hoặc cho làm 1 cũng được hoặc tạo thêm struct cho nó thêm cấu trúc cũng được
     static void listProcesses();
