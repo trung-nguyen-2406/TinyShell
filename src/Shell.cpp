@@ -131,11 +131,19 @@ void Shell::execute(string cmd, vector<string> args) {
     // Các lệnh progress manager
 
     if (cmd == "fg") {
+        if (args.empty()) {
+            cout << "Usage: fg <program> [args...]" << endl;
+            return;
+        }
         ProcessManager::startForeground(args);
         return;
     }
 
     if (cmd == "bg") {
+        if (args.empty()) {
+            cout << "Usage: bg <program> [args...]" << endl;
+            return;
+        }
         ProcessManager::startBackground(args);
         return;
     }
@@ -169,6 +177,15 @@ void Shell::execute(string cmd, vector<string> args) {
             return;
         }
         ProcessManager::resumeProc(static_cast<DWORD>(stoul(args[0])));
+        return;
+    }
+
+    if (cmd == "find") {
+        if (args.empty()) {
+            cout << "Usage: find <process_name>\n";
+            return;
+        }
+        ProcessManager::findProc(args[0]);
         return;
     }
 
