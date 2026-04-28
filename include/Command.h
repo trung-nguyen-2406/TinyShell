@@ -28,9 +28,9 @@ public:
 	void showFileSize(std::string path);
 
 	void setEnv(std::vector<std::string> args);
+	void unsetEnv(std::vector<std::string> args);
 	void printEnv(std::vector<std::string> args);
 	void listEnv();
-	void addToPath(std::string newPath);
 
 	std::map<std::string, std::function<void(std::vector<std::string> args)>> commands;
 
