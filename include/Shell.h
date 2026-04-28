@@ -14,7 +14,7 @@ public:
     void handleLoop(std::vector<std::string> args);
     void runScript(std::string path);
     void handleAlias(std::vector<std::string> args);
-    double calculate(std::vector<std::string> args);
+    void calculate(std::vector<std::string> args);
 
 private:
     using ShellHandler = std::function<void(std::vector<std::string> args)>;
