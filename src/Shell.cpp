@@ -107,6 +107,10 @@ void Shell::printHelp() {
     cout << "  unsetEnv <name>          Remove an environment variable\n";
     cout << "  printEnv <name>          Print one environment variable\n";
     cout << "  listEnv                  List all environment variables\n";
+    cout << "  addPath <dir>            Add a directory to PATH\n";
+    cout << "  removePath <dir>         Remove a directory from PATH\n";
+    cout << "  printPath                Print the PATH variable\n";
+    cout << "  findInPath <program>     Find a program in PATH\n";
 }
 
 void Shell::run() {
