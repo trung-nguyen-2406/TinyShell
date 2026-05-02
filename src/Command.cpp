@@ -86,6 +86,28 @@ void Command::initializeMaps() {
 	commands["listEnv"] = [this](vector<string>) { 
 		listEnv(); 
 	};
+	commands["addPath"] = [this](vector<string> args) {
+		if (args.empty()) {
+			cout << "Usage: addPath <dir>\n";
+			return;
+		}
+		addToPath(args);
+	};
+	commands["removePath"] = [this](vector<string> args) {
+		if (args.empty()) {
+			cout << "Usage: removePath <dir>\n";
+			return;
+		}
+		removeFromPath(args);
+	};
+	commands["printPath"] = [this](vector<string>) { printPath(); };
+	commands["findInPath"] = [this](vector<string> args) {
+		if (args.empty()) {
+			cout << "Usage: findInPath <program>\n";
+			return;
+		}
+		findInPath(args);
+	};
 }
 
 void Command::showCPUInfo() {
@@ -324,5 +346,85 @@ void Command::listEnv() {
 	while (*envs) {
 		cout << *envs << "\n";
 		envs++;
+	}
+}
+
+void Command::addToPath(vector<string> args) {
+	string dir = args[0];
+	char* pathValue = nullptr;
+	size_t len = 0;
+	if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
+		string newPath = string(pathValue) + ";" + dir;
+		free(pathValue);
+		try {
+			_putenv_s("PATH", newPath.c_str());
+		} catch (const exception& e) {
+			cout << "Failed to add to PATH: " << e.what() << "\n";
+		}
+	} else {
+		cout << "Failed to read PATH variable\n";
+	}
+}
+
+void Command::removeFromPath(vector<string> args) {
+	string dir = args[0];
+	char* pathValue = nullptr;
+	size_t len = 0;
+	if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
+		string pathStr(pathValue);
+		free(pathValue);
+
+		size_t pos = pathStr.find(dir);
+		if (pos != string::npos) {
+			pathStr.erase(pos, dir.length());
+			if (pos > 0 && pathStr[pos - 1] == ';') {
+				pathStr.erase(pos - 1, 1);
+			} else if (pos < pathStr.length() && pathStr[pos] == ';') {
+				pathStr.erase(pos, 1);
+			}
+			try {
+				_putenv_s("PATH", pathStr.c_str());
+			} catch (const exception& e) {
+				cout << "Failed to remove from PATH: " << e.what() << "\n";
+			}
+		} else {
+			cout << "Directory not found in PATH\n";
+		}
+	} else {
+		cout << "Failed to read PATH variable\n";
+	}
+}
+
+void Command::printPath() {
+	char* pathValue = nullptr;
+	size_t len = 0;
+	if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
+		cout << "PATH=" << pathValue << "\n";
+		free(pathValue);
+	} else {
+		cout << "Failed to read PATH variable\n";
+	}
+}
+
+void Command::findInPath(vector<string> args) {
+	string program = args[0];
+	char* pathValue = nullptr;
+	size_t len = 0;
+	if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
+		string pathStr(pathValue);
+		free(pathValue);
+
+		istringstream ss(pathStr);
+		string dir;
+		while (getline(ss, dir, ';')) {
+			string fullPath = dir + "\\" + program;
+			if (GetFileAttributesA(fullPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+				cout << "Found: " << fullPath << "\n";
+				return;
+			}
+		}
+		cout << "Program not found in PATH\n";
+	} else {
+		cout << "Failed to read PATH variable\n";
 	}
 }
