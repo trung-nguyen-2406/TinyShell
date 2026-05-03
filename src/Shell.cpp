@@ -79,7 +79,8 @@ void Shell::printHelp() {
     cout << "Process commands:\n";
     cout << "  fg <program> [args...]   Run a program in the foreground\n";
     cout << "  bg <program> [args...]   Run a program in the background\n";
-    cout << "  ps                       List running processes\n";
+    cout << "  ps (or globallist)       List all running processes\n";
+    cout << "  mylist (or jobs)         List background processes started from this shell\n";
     cout << "  kill <pid>               Terminate a process\n";
     cout << "  suspend <pid>            Suspend a process\n";
     cout << "  resume <pid>             Resume a suspended process\n";
@@ -189,7 +190,13 @@ void Shell::execute(string cmd, vector<string> args) {
     }
 
     // Các lệnh progress manager
-
+     if (cmd == "mylist" || cmd == "jobs") {
+        cout << "\n--- MY BACKGROUND PROCESSES ---\n";
+        ProcessManager::initializeProcessList(); // Cập nhật trạng thái sống/chết
+        ProcessManager::listBackgroundProcesses();
+        return;
+    }
+    
     if (cmd == "fg") {
         if (args.empty()) {
             cout << "Usage: fg <program> [args...]" << endl;
@@ -208,7 +215,7 @@ void Shell::execute(string cmd, vector<string> args) {
         return;
     }
 
-    if (cmd == "ps") {
+    if (cmd == "ps" || cmd == "globallist") {
         ProcessManager::listProcesses();
         return;
     }

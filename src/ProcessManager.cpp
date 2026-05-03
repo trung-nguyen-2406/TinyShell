@@ -31,14 +31,12 @@ namespace {
 	std::string exeFileToString(const TCHAR* tstr) {
         if (!tstr) return "";
         #ifdef UNICODE
-            // UNICODE: TCHAR là wchar_t → cần convert
             int size = WideCharToMultiByte(CP_ACP, 0, tstr, -1, nullptr, 0, nullptr, nullptr);
             if (size == 0) return "";
             std::vector<char> buf(size);
             WideCharToMultiByte(CP_ACP, 0, tstr, -1, buf.data(), size, nullptr, nullptr);
             return std::string(buf.data());
         #else
-            // Non-UNICODE: TCHAR là char → dùng trực tiếp
             return std::string(tstr);
         #endif
     }
@@ -73,7 +71,6 @@ void ProcessManager::startForeground(vector<string> args) {
 
     string cmdLine = buildCommandLine(args);
 
-    // CreateProcess cần buffer ghi được, không dùng const char*
     vector<char> buf(cmdLine.begin(), cmdLine.end());
     buf.push_back('\0');
 
@@ -96,7 +93,6 @@ void ProcessManager::startForeground(vector<string> args) {
     cout << "Foreground: " << cmdLine 
          << " (PID: " << pi.dwProcessId << ")" << endl;
 
-    // Chờ đến khi process kết thúc mới trả về shell
     WaitForSingleObject(pi.hProcess, INFINITE);
     	gForegroundProcess = NULL;
 
@@ -208,6 +204,7 @@ void ProcessManager::clearProcessList() {
     std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
     for (auto& info : ProcessManager::backgroundList) {
         if (info.handle) {
+            TerminateProcess(info.handle, 0);
             CloseHandle(info.handle);
             info.handle = NULL;
         }
@@ -247,7 +244,6 @@ void ProcessManager::findProc(string name) {
     if (Process32First(hSnap, &pe)) {
         do {
             string procName = exeFileToString(pe.szExeFile);
-            // So sánh không phân biệt hoa thường
             string a = procName, b = name;
             for (auto& c : a) c = tolower(c);
             for (auto& c : b) c = tolower(c);
@@ -276,7 +272,6 @@ void ProcessManager::killProcess(DWORD pid) {
     if (TerminateProcess(hProc, 1)) {
         cout << "Process " << pid << " killed." << endl;
 
-        // Xóa khỏi ProcessManager::backgroundList nếu có
         std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
         for (auto it = ProcessManager::backgroundList.begin();
              it != ProcessManager::backgroundList.end(); ++it) {
@@ -323,7 +318,6 @@ void ProcessManager::suspendProc(DWORD pid) {
 
     if (found) {
         cout << "Process " << pid << " suspended." << endl;
-        // Cập nhật status trong ProcessManager::backgroundList
         std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
         for (auto& p : ProcessManager::backgroundList)
             if (p.pid == pid) { p.status = "Suspended"; break; }
