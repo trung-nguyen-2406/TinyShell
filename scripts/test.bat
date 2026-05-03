@@ -1,12 +1,12 @@
-@echo off
-echo hello
+help 
+printPath
+addPath "C:\Users\quytr\Documents\code\TinyShell\test"
+printPath
+alias test "bg loop_abc.exe"
+fg loop_abc.exe
+test
+test
+calc 1 + 2
+jobs
 
-for /l %%i in (1,1,3) do (
-	echo loop %%i
-)
 
-if exist "%WINDIR%\System32\notepad.exe" (
-	start "" notepad.exe
-) else (
-	echo Notepad was not found.
-)
