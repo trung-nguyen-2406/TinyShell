@@ -191,7 +191,7 @@ void Shell::execute(string cmd, vector<string> args) {
 
     // Các lệnh progress manager
      if (cmd == "mylist" || cmd == "jobs") {
-        cout << "\n--- MY BACKGROUND PROCESSES ---\n";
+        cout << "\n--- MY CHILD PROCESSES ---\n";
         ProcessManager::initializeProcessList(); // Cập nhật trạng thái sống/chết
         ProcessManager::listBackgroundProcesses();
         return;
@@ -216,6 +216,7 @@ void Shell::execute(string cmd, vector<string> args) {
     }
 
     if (cmd == "ps" || cmd == "globallist") {
+        cout << "\n--- ALL PROCESSES ---\n";
         ProcessManager::listProcesses();
         return;
     }
