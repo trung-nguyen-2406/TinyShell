@@ -73,7 +73,7 @@ void Shell::printHelp() {
     cout << "  exit                     Exit TinyShell\n";
     cout << "  history                  Show entered commands\n";
     cout << "  calc <expr>              Evaluate an expression using PowerShell\n";
-    cout << "  script <path>            Run a TinyShell script (.txt) or .bat/.cmd via cmd.exe\n";
+    cout << "  script <path>            Run a batch script (.bat)\n";
     cout << "  alias [name value|-d name]  Create, list, view, or delete aliases\n";
     cout << "\n";
     cout << "Process commands:\n";
@@ -283,17 +283,6 @@ void Shell::handleLoop(vector<string> args) {
 }
 
 void Shell::runScript(string path) {
-    string lower = path;
-    for (auto &c : lower) c = (char)tolower((unsigned char)c);
-    if (lower.size() >= 4) {
-        string ext = lower.substr(lower.size() - 4);
-        if (ext == ".bat" || ext == ".cmd") {
-            vector<string> cmdArgs = {"cmd", "/c", path};
-            ProcessManager::startForeground(cmdArgs);
-            return;
-        }
-    }
-
     ifstream scriptFile(path);
     if (!scriptFile) {
         cout << "Couldn't open script " << path << "\n";

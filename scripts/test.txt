@@ -1,4 +1,0 @@
-echo hello
-help
-pwd
-fg "notepad.exe"
