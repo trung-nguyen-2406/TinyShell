@@ -24,12 +24,11 @@ public:
     static void killProcess(DWORD pid);
     static void suspendProc(DWORD pid);
     static void resumeProc(DWORD pid);
-
+    static void initializeProcessList();
+    static void clearProcessList();
 private: 
     static std::vector<ProcessInfo> backgroundList; 
     static std::mutex bgMutex;
-    //static std::string buildCommandLine(std::vector<std::string> args);
-    static void initializeProcessList();
-    static void clearProcessList();
+
 };
 
