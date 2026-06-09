@@ -4,6 +4,7 @@
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
+#include <cctype>
 
 using namespace std;
 
@@ -283,6 +284,12 @@ void Shell::handleLoop(vector<string> args) {
 }
 
 void Shell::runScript(string path) {
+    string ext;
+    if (path.length() >= 4) {
+        ext = path.substr(path.length() - 4);
+        for (auto& c : ext) c = tolower(c);
+    }
+
     ifstream scriptFile(path);
     if (!scriptFile) {
         cout << "Couldn't open script " << path << "\n";
@@ -293,7 +300,16 @@ void Shell::runScript(string path) {
     while (getline(scriptFile, line)) {
         line = trim(line);
         if (line.empty()) {
-            continue; 
+            continue;
+        }
+
+        if (ext == ".bat") {
+            if (line[0] == '@') continue;
+            if (line.size() >= 3) {
+                string prefix = line.substr(0, 3);
+                for (auto& c : prefix) c = tolower(c);
+                if (prefix == "rem") continue;
+            }
         }
 
         vector<string> tokens = parseInput(line);
