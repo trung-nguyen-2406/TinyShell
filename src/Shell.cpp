@@ -82,6 +82,7 @@ void Shell::printHelp() {
     cout << "  ps (or globallist)       List all running processes\n";
     cout << "  mylist (or jobs)         List background processes started from this shell\n";
     cout << "  kill <pid>               Terminate a process\n";
+    cout << "  killall                  Kill all background processes started from this shell\n";
     cout << "  suspend <pid>            Suspend a process\n";
     cout << "  resume <pid>             Resume a suspended process\n";
     cout << "  find <name>              Search processes by name\n";
@@ -233,7 +234,10 @@ void Shell::execute(string cmd, vector<string> args) {
         ProcessManager::killProcess(static_cast<DWORD>(stoul(args[0])));
         return;
     }
-
+    if (cmd == "killall") {
+        ProcessManager::killAll();
+        return;
+    }
     if (cmd == "suspend") {
         if (args.empty()) {
             cout << "Usage: suspend <pid>\n";
