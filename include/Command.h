@@ -3,6 +3,7 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <algorithm>
 
 class Command {
 public:
@@ -40,6 +41,7 @@ public:
 	std::map<std::string, std::function<void(std::vector<std::string> args)>> commands;
 
 private:
+	std::vector<std::string> sessionPaths;
 	void initializeMaps();
 };
 
