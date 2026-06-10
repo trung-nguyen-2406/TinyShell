@@ -155,6 +155,7 @@ void Command::showDate() {
 		 << setw(2) << setfill('0') << st.wDay   << "/"
 		 << setw(2) << setfill('0') << st.wMonth << "/"
 		 << st.wYear  << endl;
+    cout << setfill(' ');  
 }
 
 void Command::showTime() {
@@ -164,6 +165,7 @@ void Command::showTime() {
 		 << setw(2) << setfill('0') << st.wHour   << ":"
 		 << setw(2) << setfill('0') << st.wMinute << ":"
 		 << setw(2) << setfill('0') << st.wSecond << endl;
+	cout << setfill(' ');  
 }
 
 void Command::clearScreen() {
@@ -181,21 +183,42 @@ void Command::print(vector<string> args) {
 }
 
 void Command::createDirectory(string path) {
-	if (!CreateDirectoryA(path.c_str(), nullptr)) {
-		cout << "Failed to create directory: " << path << "\n";
-	}
+    if (CreateDirectoryA(path.c_str(), nullptr)) {
+        cout << "Directory created: " << path << "\n";
+        return;
+    }
+
+    DWORD err = GetLastError();
+    if (err == ERROR_ALREADY_EXISTS) {
+        cout << "Directory already exists: " << path << "\n";
+    } else if (err == ERROR_PATH_NOT_FOUND) {
+        cout << "Parent path not found: " << path << "\n";
+    } else {
+        cout << "Failed to create directory: " << path
+             << " (Error: " << err << ")\n";
+    }
 }
 
 void Command::removeDirectory(string path) {
-	if (!RemoveDirectoryA(path.c_str())) {
-		cout << "Failed to remove directory: " << path << "\n";
-	}
+    if (RemoveDirectoryA(path.c_str())) {
+        cout << "Directory removed: " << path << "\n"; 
+        return;
+    }
+    string cmd = "cmd /c rd /s /q \"" + path + "\"";
+    int result = system(cmd.c_str());
+    if (result != 0) {
+        cout << "Failed to remove directory: " << path << "\n";
+    } else {
+        cout << "Directory removed: " << path << "\n"; 
+    }
 }
 
 void Command::changeDirectory(string path) {
-	if (!SetCurrentDirectoryA(path.c_str())) {
-		cout << "Failed to change directory: " << path << "\n";
-	}
+    if (!SetCurrentDirectoryA(path.c_str())) {
+        cout << "Failed to change directory: " << path << "\n";
+    } else {
+        cout << "Changed to: " << path << "\n"; 
+    }
 }
 
 void Command::printWorkingDirectory() {
@@ -209,22 +232,25 @@ void Command::printWorkingDirectory() {
 }
 
 void Command::listDir() {
-	WIN32_FIND_DATAA fileData;
-	HANDLE hFind = FindFirstFileA("*", &fileData);
-	if (hFind == INVALID_HANDLE_VALUE) {
-		cout << "Failed to list directory\n";
-		return;
-	}
+    WIN32_FIND_DATAA fileData;
+    HANDLE hFind = FindFirstFileA("*", &fileData);
+    if (hFind == INVALID_HANDLE_VALUE) {
+        cout << "Failed to list directory\n";
+        return;
+    }
 
-	do {
-		cout << fileData.cFileName;
-		if (fileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
-			cout << " <dir>";
-		}
-		cout << "\n";
-	} while (FindNextFileA(hFind, &fileData));
+    do {
+        string name = fileData.cFileName;
+        if (name == "." || name == "..") continue; 
 
-	FindClose(hFind);
+        cout << name;
+        if (fileData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            cout << " <dir>";
+        }
+        cout << "\n";
+    } while (FindNextFileA(hFind, &fileData));
+
+    FindClose(hFind);
 }
 
 void Command::listTree(string path, int level) {
@@ -265,8 +291,16 @@ void Command::fileOps(string cmd, vector<string> args) {
 			cout << "Usage: cp <source> <dest>\n";
 			return;
 		}
-		if (!CopyFileA(args[0].c_str(), args[1].c_str(), FALSE)) {
-			cout << "Copy failed\n";
+
+		DWORD attr = GetFileAttributesA(args[0].c_str());
+		if (attr == INVALID_FILE_ATTRIBUTES) {
+			cout << "Source not found: " << args[0] << "\n";
+			return;
+		}
+
+		if (attr & FILE_ATTRIBUTE_DIRECTORY) {
+			string xcopyCmd = "xcopy \"" + args[0] + "\" \"" + args[1] + "\" /E /I /Q";
+			system(xcopyCmd.c_str());
 		}
 		return;
 	}
@@ -287,8 +321,27 @@ void Command::fileOps(string cmd, vector<string> args) {
 			cout << "Usage: rm <path>\n";
 			return;
 		}
-		if (!DeleteFileA(args[0].c_str())) {
-			cout << "Delete failed\n";
+
+		DWORD attr = GetFileAttributesA(args[0].c_str());
+		if (attr == INVALID_FILE_ATTRIBUTES) {
+			cout << "Not found: " << args[0] << "\n";
+			return;
+		}
+
+		if (attr & FILE_ATTRIBUTE_DIRECTORY) {
+			string rdCmd = "cmd /c rd /s /q \"" + args[0] + "\"";
+			int result = system(rdCmd.c_str());
+			if (result != 0) {
+				cout << "Failed to delete directory: " << args[0] << "\n";
+			} else {
+				cout << "Deleted: " << args[0] << "\n";
+			}
+		} else {
+			if (!DeleteFileA(args[0].c_str())) {
+				cout << "Delete failed: " << args[0] << "\n";
+			} else {
+				cout << "Deleted: " << args[0] << "\n";
+			}
 		}
 	}
 }
@@ -312,19 +365,25 @@ void Command::showFileSize(string path) {
 }
 
 void Command::setEnv(vector<string> args) {
-	string name = args[0];
-	string value = args[1];
-	try {
-		_putenv_s(name.c_str(), value.c_str());
-	} catch (const exception& e) {
-		cout << "Failed to set environment variable: " << e.what() << "\n";
-	}
+    string name = args[0];
+    string value;
+    for (size_t i = 1; i < args.size(); ++i) {
+        if (i > 1) value += " ";
+        value += args[i];
+    }
+    try {
+        _putenv_s(name.c_str(), value.c_str());
+        cout << name << "=" << value << "\n";
+    } catch (const exception& e) {
+        cout << "Failed to set environment variable: " << e.what() << "\n";
+    }
 }
 
 void Command::unsetEnv(vector<string> args) {
 	string name = args[0];
 	try {
 		_putenv_s(name.c_str(), "");
+		cout << args[0] << " unset\n";
 	} catch (const exception& e) {
 		cout << "Failed to unset environment variable: " << e.what() << "\n";
 	}
@@ -350,49 +409,53 @@ void Command::listEnv() {
 }
 
 void Command::addToPath(vector<string> args) {
-	string dir = args[0];
-	char* pathValue = nullptr;
-	size_t len = 0;
-	if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
-		string newPath = string(pathValue) + ";" + dir;
-		free(pathValue);
-		try {
-			_putenv_s("PATH", newPath.c_str());
-		} catch (const exception& e) {
-			cout << "Failed to add to PATH: " << e.what() << "\n";
-		}
-	} else {
-		cout << "Failed to read PATH variable\n";
-	}
+    string dir = args[0];
+    char* pathValue = nullptr;
+    size_t len = 0;
+    if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
+        string newPath = string(pathValue) + ";" + dir;
+        free(pathValue);
+        try {
+            _putenv_s("PATH", newPath.c_str());
+            cout << "Added " << dir << " to PATH\n"; 
+        } catch (const exception& e) {
+            cout << "Failed to add to PATH: " << e.what() << "\n";
+        }
+    } else {
+        cout << "Failed to read PATH variable\n";
+    }
 }
-
 void Command::removeFromPath(vector<string> args) {
-	string dir = args[0];
-	char* pathValue = nullptr;
-	size_t len = 0;
-	if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
-		string pathStr(pathValue);
-		free(pathValue);
+    string dir = args[0];
+    char* pathValue = nullptr;
+    size_t len = 0;
+    if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
+        string pathStr(pathValue);
+        free(pathValue);
 
-		size_t pos = pathStr.find(dir);
-		if (pos != string::npos) {
-			pathStr.erase(pos, dir.length());
-			if (pos > 0 && pathStr[pos - 1] == ';') {
-				pathStr.erase(pos - 1, 1);
-			} else if (pos < pathStr.length() && pathStr[pos] == ';') {
-				pathStr.erase(pos, 1);
-			}
-			try {
-				_putenv_s("PATH", pathStr.c_str());
-			} catch (const exception& e) {
-				cout << "Failed to remove from PATH: " << e.what() << "\n";
-			}
-		} else {
-			cout << "Directory not found in PATH\n";
-		}
-	} else {
-		cout << "Failed to read PATH variable\n";
-	}
+        istringstream ss(pathStr);
+        string entry;
+        vector<string> entries;
+        while (getline(ss, entry, ';')) {
+            if (entry != dir) {
+                entries.push_back(entry);
+            }
+        }
+
+        // Ghép lại
+        string newPath;
+        for (size_t i = 0; i < entries.size(); ++i) {
+            if (i > 0) newPath += ";";
+            newPath += entries[i];
+        }
+
+        try {
+            _putenv_s("PATH", newPath.c_str());
+            cout << "Removed " << dir << " from PATH\n";
+        } catch (const exception& e) {
+            cout << "Failed: " << e.what() << "\n";
+        }
+    }
 }
 
 void Command::printPath() {

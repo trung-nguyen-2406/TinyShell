@@ -8,6 +8,7 @@
 struct ProcessInfo {
     DWORD pid;
     HANDLE handle;
+    HWND windowHandle;
     std::string name;
     std::string status; // Running, Suspended, etc.
 };
@@ -26,6 +27,8 @@ public:
     static void resumeProc(DWORD pid);
     static void initializeProcessList();
     static void clearProcessList();
+
+    static void killAll();
 private: 
     static std::vector<ProcessInfo> backgroundList; 
     static std::mutex bgMutex;

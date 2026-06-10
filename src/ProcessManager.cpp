@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <codecvt>
 #include <mutex>
+#include <algorithm>
 
 using namespace std;
 
@@ -14,6 +15,10 @@ std::mutex ProcessManager::bgMutex;
 
 namespace {
     volatile HANDLE gForegroundProcess = NULL;
+
+    struct WindowSearchContext {
+        std::vector<HWND>* handles;
+    };
 
     BOOL WINAPI handleConsoleCtrl(DWORD ctrlType) {
         if (ctrlType == CTRL_C_EVENT || ctrlType == CTRL_BREAK_EVENT) {
@@ -59,6 +64,240 @@ namespace {
 		}
 		return commandLine;
 	}
+
+    BOOL CALLBACK collectTopLevelWindows(HWND hwnd, LPARAM lParam) {
+        if (!IsWindow(hwnd) || !IsWindowVisible(hwnd) || GetWindow(hwnd, GW_OWNER) != NULL) {
+            return TRUE;
+        }
+
+        auto* context = reinterpret_cast<WindowSearchContext*>(lParam);
+        context->handles->push_back(hwnd);
+        return TRUE;
+    }
+
+    std::vector<HWND> snapshotTopLevelWindows() {
+        std::vector<HWND> handles;
+        WindowSearchContext context{&handles};
+        EnumWindows(collectTopLevelWindows, reinterpret_cast<LPARAM>(&context));
+        return handles;
+    }
+
+    bool isKnownWindow(const std::vector<HWND>& knownHandles, HWND hwnd) {
+        return std::find(knownHandles.begin(), knownHandles.end(), hwnd) != knownHandles.end();
+    }
+
+    HWND waitForNewWindow(const std::vector<HWND>& beforeHandles, DWORD ownerPid, DWORD timeoutMs) {
+        const DWORD pollIntervalMs = 100;
+        DWORD waitedMs = 0;
+
+        while (waitedMs <= timeoutMs) {
+            std::vector<HWND> currentHandles = snapshotTopLevelWindows();
+            HWND fallbackWindow = NULL;
+
+            for (HWND hwnd : currentHandles) {
+                if (isKnownWindow(beforeHandles, hwnd)) {
+                    continue;
+                }
+
+                DWORD windowPid = 0;
+                GetWindowThreadProcessId(hwnd, &windowPid);
+                if (windowPid == ownerPid) {
+                    return hwnd;
+                }
+
+                if (fallbackWindow == NULL) {
+                    fallbackWindow = hwnd;
+                }
+            }
+
+            if (fallbackWindow != NULL) {
+                return fallbackWindow;
+            }
+
+            Sleep(pollIntervalMs);
+            waitedMs += pollIntervalMs;
+        }
+
+        return NULL;
+    }
+
+    bool closeTrackedWindow(HWND hwnd) {
+        if (hwnd == NULL || !IsWindow(hwnd)) {
+            return false;
+        }
+
+        DWORD_PTR result = 0;
+        SendMessageTimeout(
+            hwnd,
+            WM_CLOSE,
+            0,
+            0,
+            SMTO_ABORTIFHUNG,
+            2000,
+            &result
+        );
+
+        for (int i = 0; i < 20; ++i) {
+            if (!IsWindow(hwnd)) {
+                return true;
+            }
+            Sleep(100);
+        }
+
+        return !IsWindow(hwnd);
+    }
+
+    std::vector<DWORD> collectProcessTree(DWORD rootPid) {
+        std::vector<std::pair<DWORD, DWORD>> edges;
+        HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+        if (hSnap == INVALID_HANDLE_VALUE) {
+            return {rootPid};
+        }
+
+        PROCESSENTRY32 pe;
+        pe.dwSize = sizeof(PROCESSENTRY32);
+        if (Process32First(hSnap, &pe)) {
+            do {
+                edges.push_back({pe.th32ParentProcessID, pe.th32ProcessID});
+            } while (Process32Next(hSnap, &pe));
+        }
+        CloseHandle(hSnap);
+
+        std::vector<DWORD> pids{rootPid};
+        for (size_t i = 0; i < pids.size(); ++i) {
+            DWORD parentPid = pids[i];
+            for (const auto& edge : edges) {
+                if (edge.first != parentPid) {
+                    continue;
+                }
+
+                if (std::find(pids.begin(), pids.end(), edge.second) == pids.end()) {
+                    pids.push_back(edge.second);
+                }
+            }
+        }
+
+        return pids;
+    }
+
+    bool waitForExitIfRunning(DWORD pid, DWORD timeoutMs) {
+        HANDLE hProc = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (hProc == NULL) {
+            return true;
+        }
+
+        DWORD exitCode = STILL_ACTIVE;
+        bool alreadyExited = GetExitCodeProcess(hProc, &exitCode) && exitCode != STILL_ACTIVE;
+        if (alreadyExited) {
+            CloseHandle(hProc);
+            return true;
+        }
+
+        DWORD waitResult = WaitForSingleObject(hProc, timeoutMs);
+        CloseHandle(hProc);
+        return waitResult == WAIT_OBJECT_0;
+    }
+
+    bool forceTerminateIfRunning(DWORD pid, DWORD& errorCode) {
+        HANDLE hProc = OpenProcess(
+            PROCESS_TERMINATE | SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION,
+            FALSE,
+            pid
+        );
+        if (hProc == NULL) {
+            DWORD openError = GetLastError();
+            if (openError == ERROR_INVALID_PARAMETER) {
+                return true;
+            }
+            errorCode = openError;
+            return false;
+        }
+
+        DWORD exitCode = STILL_ACTIVE;
+        bool alreadyExited = GetExitCodeProcess(hProc, &exitCode) && exitCode != STILL_ACTIVE;
+        if (alreadyExited) {
+            CloseHandle(hProc);
+            return true;
+        }
+
+        if (!TerminateProcess(hProc, 1)) {
+            errorCode = GetLastError();
+            CloseHandle(hProc);
+            return false;
+        }
+
+        WaitForSingleObject(hProc, 2000);
+        CloseHandle(hProc);
+        return true;
+    }
+
+    bool killProcessTree(DWORD pid, DWORD& errorCode) {
+        std::vector<DWORD> processTree = collectProcessTree(pid);
+        string cmdLine = "taskkill /PID " + to_string(pid) + " /T /F";
+        vector<char> buf(cmdLine.begin(), cmdLine.end());
+        buf.push_back('\0');
+
+        STARTUPINFOA si;
+        PROCESS_INFORMATION pi;
+        ZeroMemory(&si, sizeof(si));
+        ZeroMemory(&pi, sizeof(pi));
+        si.cb = sizeof(si);
+
+        if (!CreateProcessA(NULL, buf.data(),
+                            NULL, NULL, FALSE,
+                            CREATE_NO_WINDOW,
+                            NULL, NULL, &si, &pi)) {
+            errorCode = GetLastError();
+            return false;
+        }
+
+        WaitForSingleObject(pi.hProcess, INFINITE);
+
+        DWORD exitCode = 0;
+        bool gotExitCode = GetExitCodeProcess(pi.hProcess, &exitCode);
+        CloseHandle(pi.hProcess);
+        CloseHandle(pi.hThread);
+
+        if (!gotExitCode) {
+            errorCode = GetLastError();
+            return false;
+        }
+
+        if (exitCode == 0) {
+            errorCode = ERROR_SUCCESS;
+        } else {
+            errorCode = exitCode;
+        }
+
+        bool allExited = true;
+        for (auto it = processTree.rbegin(); it != processTree.rend(); ++it) {
+            if (waitForExitIfRunning(*it, 1500)) {
+                continue;
+            }
+
+            DWORD terminateError = ERROR_SUCCESS;
+            if (!forceTerminateIfRunning(*it, terminateError)) {
+                allExited = false;
+                if (errorCode == ERROR_SUCCESS) {
+                    errorCode = terminateError;
+                }
+                continue;
+            }
+
+            if (!waitForExitIfRunning(*it, 1500)) {
+                allExited = false;
+                if (errorCode == ERROR_SUCCESS) {
+                    errorCode = WAIT_TIMEOUT;
+                }
+            }
+        }
+
+        if (allExited) {
+            errorCode = ERROR_SUCCESS;
+            return true;
+        }
+        return false;
+    }
 }
 
 void ProcessManager::enableCtrlCHandler() {
@@ -106,6 +345,7 @@ void ProcessManager::startForeground(vector<string> args) {
 
 
 void ProcessManager::startBackground(vector<string> args) {
+    std::vector<HWND> existingWindows = snapshotTopLevelWindows();
 
     string cmdLine = buildCommandLine(args);
     vector<char> buf(cmdLine.begin(), cmdLine.end());
@@ -129,6 +369,7 @@ void ProcessManager::startBackground(vector<string> args) {
     ProcessInfo info;
     info.pid = pi.dwProcessId;
     info.handle = pi.hProcess;
+    info.windowHandle = waitForNewWindow(existingWindows, pi.dwProcessId, 3000);
     info.name = args.empty() ? "unknown" : args[0];
     info.status = "Running";
 
@@ -261,17 +502,52 @@ void ProcessManager::findProc(string name) {
 
     CloseHandle(hSnap);
 }
+bool isProcessAlive(DWORD pid) {
+    HANDLE h = OpenProcess(
+        PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid
+    );
+    if (h == NULL) return false;  
+
+    DWORD exitCode = STILL_ACTIVE;
+    GetExitCodeProcess(h, &exitCode);
+    CloseHandle(h);
+    return exitCode == STILL_ACTIVE;
+}
 void ProcessManager::killProcess(DWORD pid) {
-    HANDLE hProc = OpenProcess(PROCESS_TERMINATE, FALSE, pid);
-    if (hProc == NULL) {
-        cout << "Error: Cannot open PID " << pid
-             << ". Code: " << GetLastError() << endl;
-        return;
+    HWND trackedWindow = NULL;
+    HANDLE trackedHandle = NULL;
+    string processName = "";
+
+    {
+        std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
+        for (const auto& info : ProcessManager::backgroundList) {
+            if (info.pid == pid) {
+                trackedWindow = info.windowHandle;
+                trackedHandle = info.handle;
+                processName = info.name;
+                break;
+            }
+        }
     }
 
-    if (TerminateProcess(hProc, 1)) {
-        cout << "Process " << pid << " killed." << endl;
+    if (trackedWindow != NULL) {
+        closeTrackedWindow(trackedWindow);
+        waitForExitIfRunning(pid, 1000);
+    }
 
+    DWORD errorCode = ERROR_SUCCESS;
+    killProcessTree(pid, errorCode);
+
+    if (trackedWindow != NULL && IsWindow(trackedWindow)) {
+        DWORD realPid = 0;
+        GetWindowThreadProcessId(trackedWindow, &realPid);
+        if (realPid != 0 && realPid != pid) {
+            DWORD err = ERROR_SUCCESS;
+            killProcessTree(realPid, err);
+        }
+    }
+
+    {
         std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
         for (auto it = ProcessManager::backgroundList.begin();
              it != ProcessManager::backgroundList.end(); ++it) {
@@ -281,12 +557,14 @@ void ProcessManager::killProcess(DWORD pid) {
                 break;
             }
         }
-    } else {
-        cout << "Error: Cannot kill PID " << pid
-             << ". Code: " << GetLastError() << endl;
     }
 
-    CloseHandle(hProc);
+    if (!isProcessAlive(pid)) {
+        cout << "Process " << pid << " killed." << endl;
+    } else {
+        cout << "Warning: Cannot kill PID " << pid
+             << ". Process may still be running." << endl;
+    }
 }
 
 void ProcessManager::suspendProc(DWORD pid) {
@@ -361,4 +639,68 @@ void ProcessManager::resumeProc(DWORD pid) {
     } else {
         cout << "Error: No threads found for PID " << pid << endl;
     }
+}
+
+void ProcessManager::killAll() {
+    std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
+
+    if (ProcessManager::backgroundList.empty()) {
+        cout << "No background processes to kill." << endl;
+        return;
+    }
+
+    vector<pair<DWORD, string>> systemProcesses;
+    HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (hSnap != INVALID_HANDLE_VALUE) {
+        PROCESSENTRY32 pe;
+        pe.dwSize = sizeof(PROCESSENTRY32);
+        if (Process32First(hSnap, &pe)) {
+            do {
+                string pName = exeFileToString(pe.szExeFile);
+                for (auto& c : pName) c = tolower(c);
+                systemProcesses.push_back({pe.th32ProcessID, pName});
+            } while (Process32Next(hSnap, &pe));
+        }
+        CloseHandle(hSnap);
+    }
+
+    int killed = 0;
+    int failed = 0;
+
+    for (auto& info : ProcessManager::backgroundList) {
+    if (info.windowHandle != NULL) {
+        closeTrackedWindow(info.windowHandle);
+    }
+
+    DWORD errorCode = ERROR_SUCCESS;
+    killProcessTree(info.pid, errorCode);
+
+    if (info.windowHandle != NULL && IsWindow(info.windowHandle)) {
+        DWORD realPid = 0;
+        GetWindowThreadProcessId(info.windowHandle, &realPid);
+        if (realPid != 0 && realPid != info.pid) {
+            DWORD err = ERROR_SUCCESS;
+            killProcessTree(realPid, err);
+        }
+    }
+
+    if (info.handle) CloseHandle(info.handle);
+
+    if (!isProcessAlive(info.pid)) {
+        cout << "Killed: " << info.name
+             << " (PID: " << info.pid << ")" << endl;
+        killed++;
+    } else {
+        cout << "Warning: Cannot kill " << info.name
+             << " (PID: " << info.pid << ")" << endl;
+        failed++;
+    }
+}
+
+    ProcessManager::backgroundList.clear();
+    cout << "Total killed: " << killed << " process(es).";
+    if (failed > 0) {
+        cout << " Failed: " << failed << " process(es).";
+    }
+    cout << endl;
 }
