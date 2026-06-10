@@ -417,6 +417,7 @@ void Command::addToPath(vector<string> args) {
         free(pathValue);
         try {
             _putenv_s("PATH", newPath.c_str());
+			sessionPaths.push_back(dir);
             cout << "Added " << dir << " to PATH\n"; 
         } catch (const exception& e) {
             cout << "Failed to add to PATH: " << e.what() << "\n";
@@ -427,6 +428,7 @@ void Command::addToPath(vector<string> args) {
 }
 void Command::removeFromPath(vector<string> args) {
     string dir = args[0];
+	sessionPaths.erase(std::remove(sessionPaths.begin(), sessionPaths.end(), dir), sessionPaths.end());
     char* pathValue = nullptr;
     size_t len = 0;
     if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
@@ -435,25 +437,28 @@ void Command::removeFromPath(vector<string> args) {
 
         istringstream ss(pathStr);
         string entry;
-        vector<string> entries;
+		string newPath;
+        bool first = true;
+        bool found = false;
+
         while (getline(ss, entry, ';')) {
-            if (entry != dir) {
-                entries.push_back(entry);
+            if (entry != dir && !entry.empty()) {
+                if (!first) newPath += ";";
+                newPath += entry;
+                first = false;
+            } else if (entry == dir) {
+                found = true;
             }
         }
 
-        // Ghép lại
-        string newPath;
-        for (size_t i = 0; i < entries.size(); ++i) {
-            if (i > 0) newPath += ";";
-            newPath += entries[i];
-        }
-
-        try {
-            _putenv_s("PATH", newPath.c_str());
-            cout << "Removed " << dir << " from PATH\n";
-        } catch (const exception& e) {
-            cout << "Failed: " << e.what() << "\n";
+        if (found) {
+            if (_putenv_s("PATH", newPath.c_str()) == 0) {
+                cout << "[Success] Removed from PATH: " << dir << "\n";
+            } else {
+                cout << "[Error] Failed to update PATH environment variable.\n";
+            }
+        } else {
+            cout << "[Info] Path not found in system PATH.\n";
         }
     }
 }
@@ -462,11 +467,28 @@ void Command::printPath() {
 	char* pathValue = nullptr;
 	size_t len = 0;
 	if (_dupenv_s(&pathValue, &len, "PATH") == 0 && pathValue != nullptr) {
-		cout << "PATH=" << pathValue << "\n";
-		free(pathValue);
-	} else {
-		cout << "Failed to read PATH variable\n";
-	}
+		string pathStr(pathValue);
+        free(pathValue);
+        cout << "\n================ SYSTEM PATH ================\n";
+        istringstream ss(pathStr);
+        string entry;
+        while (getline(ss, entry, ';')) {
+            if (!entry.empty()) {
+                cout << "  " << entry << "\n";
+            }
+        }
+
+        cout << "\n========= ADDED BY TINYSHELL SESSION ========\n";
+        if (sessionPaths.empty()) {
+            cout << "  (No paths added in this session)\n";
+        } else {
+            for (const auto& p : sessionPaths) {
+                cout << p << "\n";
+            }
+        }
+    } else {
+        cout << "[Error] Failed to read PATH variable\n";
+    }
 }
 
 void Command::findInPath(vector<string> args) {
