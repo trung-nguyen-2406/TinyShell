@@ -44,11 +44,14 @@ REM [11] chay bg qua alias
 myloop
 jobs
 
-REM [12] thuc thi file .bat
+REM [12] quan ly tien trinh (suspend/resume/kill - xem test\test_process.bat)
+script test\test_process.bat
+
+REM [13] thuc thi file .bat
 script test\test_features.bat
 
-REM [13] history
+REM [14] history
 history
 
-REM [14] exit
+REM [15] exit
 exit
