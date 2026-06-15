@@ -1,64 +1,54 @@
-REM ============================================================
-REM  TinyShell - Script kiểm thử toàn diện
-REM  Chạy bằng lệnh: script scripts/test.bat
-REM ============================================================
+REM TinyShell - Script kiem thu toan dien | Chay: script scripts/test.bat
 
-REM --- [1] Lệnh help: in danh sách các lệnh hỗ trợ ---
+REM [1] help
 help
 
-REM --- [2] Lệnh date / time: lệnh đặc biệt (YÊU CẦU: exit, help, date, time, dir,...) ---
+REM [2] date / time
 date
 time
 
-REM --- [3] Lệnh dir / pwd / echo: các lệnh built-in cơ bản ---
+REM [3] built-in: echo, pwd, dir
 echo Testing built-in commands:
 pwd
 dir
 
-REM --- [4] Lệnh calc: tính biểu thức ---
+REM [4] calc
 calc 10 + 5
 calc 3 * 7
 
-REM --- [5] path / addPath / printPath: xem và đặt lại biến môi trường PATH ---
+REM [5] PATH
 printPath
 addPath "C:\Users\Admin\TinyShell\test"
 printPath
 
-REM --- [6] alias: tạo và kiểm tra alias ---
+REM [6] alias
 alias myloop "bg loop_abc.exe"
 alias myloop
 
-REM --- [7] fg: chạy tiến trình foreground (shell phải đợi kết thúc) ---
+REM [7] fg (shell doi tien trinh ket thuc)
 fg loop_abc.exe
 
-REM --- [8] bg: chạy tiến trình background (song song với shell) ---
-REM  Chạy 2 tiến trình background để có PID cho test kill/suspend/resume
+REM [8] bg x2 (de co PID cho suspend/resume/kill)
 bg loop_abc.exe
 bg loop_abc.exe
 
-REM --- [9] jobs / mylist: liệt kê background process (PId, Cmd, Status) ---
+REM [9] jobs - liet ke background process (PID, Cmd, Status)
 jobs
 
-REM --- [10] suspend: dừng (STOP) một background process ---
-REM  Lấy PID từ output của jobs ở bước trên rồi suspend
-REM  Ở đây dùng alias để chạy tự động: suspend PID đầu tiên trong danh sách
-REM  (Trong test thực tế, người dùng thay <PID> bằng PID thực)
+REM [10] suspend / resume / kill - thay <PID> bang PID thuc tu output jobs
+REM   suspend <PID>
+REM   resume <PID>
+REM   kill <PID>
 
-REM --- [11] resume: tiếp tục một background process đã bị suspend ---
-REM  (Trong test thực tế, người dùng thay <PID> bằng PID thực)
-
-REM --- [12] kill: kết thúc một background process ---
-REM  (Trong test thực tế, người dùng thay <PID> bằng PID thực)
-
-REM --- [13] Dùng alias đã tạo ở bước 6 để chạy bg qua alias ---
+REM [11] chay bg qua alias
 myloop
 jobs
 
-REM --- [14] script: thực thi file .bat (YÊU CẦU: Shell có thể thực thi file *.bat) ---
+REM [12] thuc thi file .bat
 script test\test_features.bat
 
-REM --- [15] history: xem lại lịch sử lệnh đã nhập ---
+REM [13] history
 history
 
-REM --- [16] exit: thoát TinyShell ---
+REM [14] exit
 exit
