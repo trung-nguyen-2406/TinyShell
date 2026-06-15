@@ -228,28 +228,37 @@ void Shell::execute(string cmd, vector<string> args) {
 
     if (cmd == "kill") {
         if (args.empty()) {
-            cout << "Usage: kill <pid>\n";
+            cout << "Usage: kill <pid|name>\n";
             return;
         }
-        ProcessManager::killProcess(static_cast<DWORD>(stoul(args[0])));
+        if (isdigit((unsigned char)args[0][0]))
+            ProcessManager::killProcess(static_cast<DWORD>(stoul(args[0])));
+        else
+            ProcessManager::killByName(args[0]);
         return;
     }
 
     if (cmd == "suspend") {
         if (args.empty()) {
-            cout << "Usage: suspend <pid>\n";
+            cout << "Usage: suspend <pid|name>\n";
             return;
         }
-        ProcessManager::suspendProc(static_cast<DWORD>(stoul(args[0])));
+        if (isdigit((unsigned char)args[0][0]))
+            ProcessManager::suspendProc(static_cast<DWORD>(stoul(args[0])));
+        else
+            ProcessManager::suspendByName(args[0]);
         return;
     }
 
     if (cmd == "resume") {
         if (args.empty()) {
-            cout << "Usage: resume <pid>\n";
+            cout << "Usage: resume <pid|name>\n";
             return;
         }
-        ProcessManager::resumeProc(static_cast<DWORD>(stoul(args[0])));
+        if (isdigit((unsigned char)args[0][0]))
+            ProcessManager::resumeProc(static_cast<DWORD>(stoul(args[0])));
+        else
+            ProcessManager::resumeByName(args[0]);
         return;
     }
 

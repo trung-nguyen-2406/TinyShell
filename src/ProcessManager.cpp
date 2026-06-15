@@ -326,6 +326,82 @@ void ProcessManager::suspendProc(DWORD pid) {
     }
 }
 
+void ProcessManager::killByName(string name) {
+    std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
+    bool found = false;
+    for (const auto& p : ProcessManager::backgroundList) {
+        string pname = p.name;
+        string target = name;
+        for (auto& c : pname) c = tolower(c);
+        for (auto& c : target) c = tolower(c);
+        if (pname.find(target) != string::npos) {
+            found = true;
+            HANDLE hProc = OpenProcess(PROCESS_TERMINATE, FALSE, p.pid);
+            if (hProc) { TerminateProcess(hProc, 1); CloseHandle(hProc); }
+            cout << "Process " << p.pid << " (" << p.name << ") killed." << endl;
+        }
+    }
+    if (!found) cout << "No background process found: " << name << endl;
+}
+
+void ProcessManager::suspendByName(string name) {
+    std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
+    bool found = false;
+    for (auto& p : ProcessManager::backgroundList) {
+        string pname = p.name;
+        string target = name;
+        for (auto& c : pname) c = tolower(c);
+        for (auto& c : target) c = tolower(c);
+        if (pname.find(target) != string::npos) {
+            found = true;
+            HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+            if (hSnap == INVALID_HANDLE_VALUE) continue;
+            THREADENTRY32 te; te.dwSize = sizeof(THREADENTRY32);
+            if (Thread32First(hSnap, &te)) {
+                do {
+                    if (te.th32OwnerProcessID == p.pid) {
+                        HANDLE hThread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, te.th32ThreadID);
+                        if (hThread) { SuspendThread(hThread); CloseHandle(hThread); }
+                    }
+                } while (Thread32Next(hSnap, &te));
+            }
+            CloseHandle(hSnap);
+            p.status = "Suspended";
+            cout << "Process " << p.pid << " (" << p.name << ") suspended." << endl;
+        }
+    }
+    if (!found) cout << "No background process found: " << name << endl;
+}
+
+void ProcessManager::resumeByName(string name) {
+    std::lock_guard<std::mutex> lock(ProcessManager::bgMutex);
+    bool found = false;
+    for (auto& p : ProcessManager::backgroundList) {
+        string pname = p.name;
+        string target = name;
+        for (auto& c : pname) c = tolower(c);
+        for (auto& c : target) c = tolower(c);
+        if (pname.find(target) != string::npos) {
+            found = true;
+            HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+            if (hSnap == INVALID_HANDLE_VALUE) continue;
+            THREADENTRY32 te; te.dwSize = sizeof(THREADENTRY32);
+            if (Thread32First(hSnap, &te)) {
+                do {
+                    if (te.th32OwnerProcessID == p.pid) {
+                        HANDLE hThread = OpenThread(THREAD_SUSPEND_RESUME, FALSE, te.th32ThreadID);
+                        if (hThread) { ResumeThread(hThread); CloseHandle(hThread); }
+                    }
+                } while (Thread32Next(hSnap, &te));
+            }
+            CloseHandle(hSnap);
+            p.status = "Running";
+            cout << "Process " << p.pid << " (" << p.name << ") resumed." << endl;
+        }
+    }
+    if (!found) cout << "No background process found: " << name << endl;
+}
+
 void ProcessManager::resumeProc(DWORD pid) {
     HANDLE hSnap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
     if (hSnap == INVALID_HANDLE_VALUE) {

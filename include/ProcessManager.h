@@ -22,8 +22,11 @@ public:
     static void findProc(std::string name);
 
     static void killProcess(DWORD pid);
+    static void killByName(std::string name);
     static void suspendProc(DWORD pid);
+    static void suspendByName(std::string name);
     static void resumeProc(DWORD pid);
+    static void resumeByName(std::string name);
     static void initializeProcessList();
     static void clearProcessList();
 private: 
