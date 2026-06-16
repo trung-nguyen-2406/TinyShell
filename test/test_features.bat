@@ -1,9 +1,4 @@
-REM test_features.bat - kiem tra tinh nang thuc thi file *.bat cua TinyShell
-
-@echo off
-
-REM echo, date, time, pwd, dir, calc
-echo Hello from test_features.bat!
+echo Hello
 date
 time
 pwd
